@@ -15,6 +15,7 @@ require BASE_PATH . '/app/Controllers/MenuController.php';
 require BASE_PATH . '/app/Controllers/KeranjangController.php';
 require BASE_PATH . '/app/Controllers/PesananController.php';
 require BASE_PATH . '/app/Controllers/AuthController.php';
+require BASE_PATH . '/app/Controllers/ApiController.php';
 
 $router = new Router();
 require BASE_PATH . '/routes/web.php';
