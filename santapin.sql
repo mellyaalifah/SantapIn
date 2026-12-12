@@ -56,3 +56,77 @@ CREATE TABLE order_details (
     FOREIGN KEY (order_id) REFERENCES orders(order_id) ON DELETE CASCADE,
     FOREIGN KEY (menu_id) REFERENCES menus(menu_id) ON DELETE RESTRICT
 );
+
+
+-- 1. INSERT DATA MASTER (MENU & BAHAN BAKU)
+
+INSERT INTO menus (menu_id, menu_name, category, description, price, image_path, status_menu) VALUES
+('M001', 'Nasi Goreng', 'Makanan', 'Nasi goreng telur', 20000, 'nasi_goreng.jpg', 1),
+('M002', 'Ayam Geprek', 'Makanan', 'Ayam sambal geprek', 18000, 'ayam_geprek.jpg', 1),
+('M003', 'Mie Ayam', 'Makanan', 'Mie ayam original', 15000, 'mie_ayam.jpg', 1),
+('M004', 'Es Teh', 'Minuman', 'Teh manis dingin', 5000, 'es_teh.jpg', 1),
+('M005', 'Es Jeruk', 'Minuman', 'Jeruk peras dingin', 7000, 'es_jeruk.jpg', 1);
+
+INSERT INTO ingredients (ingredient_id, ingredient_name, unit, cost_per_unit) VALUES
+('1001', 'Beras', 'gram', 15),
+('1002', 'Telur', 'butir', 2500),
+('1003', 'Ayam', 'gram', 40),
+('1004', 'Minyak Goreng', 'ml', 20),
+('1005', 'Cabai', 'gram', 50),
+('1006', 'Teh', 'gram', 100),
+('1007', 'Gula', 'gram', 18),
+('1008', 'Air', 'ml', 1);
+
+INSERT INTO menu_ingredients (menu_ingredient_id, menu_id, ingredient_id, quantity_needed) VALUES
+('M0011', 'M001', '1001', 200),
+('M0021', 'M001', '1002', 1),
+('M0031', 'M001', '1004', 20),
+('M0041', 'M002', '1001', 200),
+('M0051', 'M002', '1003', 100),
+('M0061', 'M002', '1005', 20),
+('M0071', 'M003', '1002', 1),
+('M0081', 'M003', '1003', 50),
+('M0091', 'M004', '1006', 5),
+('M0101', 'M004', '1007', 20),
+('M0111', 'M004', '1008', 200);
+
+-- 2. DENORMALISASI LAPORAN
+-- a. menampilkan riwayat pemesanan mahasiswa
+SELECT o.order_id, u.full_name, o.order_date, m.menu_name, od.quantity, od.unit_price,
+       (od.quantity * od.unit_price) AS subtotal, o.status_order
+FROM users u
+JOIN orders o ON u.user_id = o.user_id
+JOIN order_details od ON o.order_id = od.order_id
+JOIN menus m ON od.menu_id = m.menu_id
+ORDER BY o.order_id;
+
+-- b. menampilkan biaya produksi dan keuntungan setiap menu
+SELECT m.menu_id, m.menu_name, m.price AS harga_jual,
+       SUM(mi.quantity_needed * i.cost_per_unit) AS total_biaya_bahan,
+       m.price - SUM(mi.quantity_needed * i.cost_per_unit) AS estimasi_keuntungan
+FROM menus m
+JOIN menu_ingredients mi ON m.menu_id = mi.menu_id
+JOIN ingredients i ON mi.ingredient_id = i.ingredient_id
+GROUP BY m.menu_id, m.menu_name, m.price;
+
+-- c. menampilkan total keuntungan berdasarkan pesanan
+SELECT o.order_id, u.full_name, o.status_order,
+       SUM(od.quantity * od.unit_price) AS total_penjualan,
+       SUM(od.quantity * od.unit_ingredient_cost) AS total_modal,
+       SUM(od.quantity * (od.unit_price - od.unit_ingredient_cost)) AS estimasi_keuntungan
+FROM users u
+JOIN orders o ON u.user_id = o.user_id
+JOIN order_details od ON o.order_id = od.order_id
+GROUP BY o.order_id, u.full_name, o.status_order;
+
+-- d. menampilkan total penggunaan bahan baku
+SELECT o.order_id, i.ingredient_name, i.unit,
+       SUM(od.quantity * mi.quantity_needed) AS total_bahan_dibutuhkan,
+       i.cost_per_unit,
+       SUM(od.quantity * mi.quantity_needed * i.cost_per_unit) AS total_biaya_bahan
+FROM orders o
+JOIN order_details od ON o.order_id = od.order_id
+JOIN menus m ON od.menu_id = m.menu_id
+JOIN menu_ingredients mi ON m.menu_id = mi.menu_id
+JOIN ingredients i ON mi.ingredient_id = i.ingredient_id
+GROUP BY o.order_id, i.ingredient_id, i.ingredient_name, i.unit, i.cost_per_unit;
